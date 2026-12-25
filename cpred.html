@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cyberpunk RED — Kun Subaru</title>
+  <style>
+    :root {
+      --bg: #0c0d10;
+      --panel: #16181f;
+      --red: #d91c24;
+      --red-dark: #8e1116;
+      --yellow: #f5d000;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #2c303d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 48px;
+    }
+    header {
+      background: linear-gradient(90deg, var(--red-dark), var(--red));
+      padding: 16px 20px;
+      border-bottom: 3px solid var(--yellow);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.04em; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--yellow);
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: #222633; }
+    main { max-width: 1100px; margin: 18px auto; padding: 0 14px; display: grid; gap: 16px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab.active { background: var(--red); border-color: var(--yellow); }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: none;
+    }
+    .panel.active { display: block; }
+    .grid-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 10px;
+    }
+    .card {
+      background: #101218;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--red);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .card label { display: block; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+    .card input {
+      width: 100%;
+      margin-top: 4px;
+      background: transparent;
+      border: none;
+      color: var(--yellow);
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+    .derived {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.92rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 7px 6px; text-align: left; }
+    th { color: var(--yellow); font-size: 0.8rem; text-transform: uppercase; }
+    td input {
+      width: 64px;
+      background: #0c0d10;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 4px;
+    }
+    textarea, input[type="text"] {
+      width: 100%;
+      background: #0c0d10;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+    }
+    .pill {
+      display: inline-block;
+      background: rgba(245, 208, 0, 0.14);
+      color: var(--yellow);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>CYBERPUNK RED — KUN SUBARU</h1>
+      <small>Tech · Maker Rank 4 (Field Expertise 4, Upgrade Expertise 4)</small>
+    </div>
+    <div class="actions">
+      <button onclick="exportJSON()">Exportar JSON</button>
+      <button onclick="document.getElementById('importFile').click()">Importar JSON</button>
+      <button onclick="resetDefault()">Repor Original</button>
+      <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importJSON(event)" />
+    </div>
+  </header>
+
+  <main>
+    <div class="tabs">
+      <button class="tab active" onclick="openTab('stats', this)">Atributos & Combate</button>
+      <button class="tab" onclick="openTab('skills', this)">Perícias</button>
+      <button class="tab" onclick="openTab('gear', this)">Equipamento & Moda</button>
+      <button class="tab" onclick="openTab('lore', this)">Lifepath & Cyberware</button>
+    </div>
+
+    <section id="stats" class="panel active">
+      <div class="grid-stats" id="statsGrid"></div>
+      <div class="derived" id="derivedBox"></div>
+      <h3>Armas & Armadura</h3>
+      <table>
+        <thead><tr><th>Arma</th><th>Dano</th><th>Munição</th><th>ROF</th><th>Notas</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Heavy Pistol</td><td>3d6</td><td>8 (100x básica)</td><td>2</td>
+            <td>Visual: revólver pesado (100 eb)</td>
+          </tr>
+        </tbody>
+      </table>
+      <p><span class="pill">Armadura</span> Light Armorjack (Corpo) — SP 11, Penalidade 0</p>
+    </section>
+
+    <section id="skills" class="panel">
+      <table>
+        <thead><tr><th>Perícia</th><th>Stat</th><th>LVL</th><th>Total (BASE)</th></tr></thead>
+        <tbody id="skillsBody"></tbody>
+      </table>
+    </section>
+
+    <section id="gear" class="panel">
+      <p><span class="pill">Cash</span> 2.150 eb (restantes de 2.550 eb)</p>
+      <p><span class="pill">Moradia</span> Contêiner de carga · Kibble (1.100 eb/mês, 1.º mês pago)</p>
+      <table>
+        <thead><tr><th>Item</th><th>Custo</th><th>Notas</th></tr></thead>
+        <tbody id="gearBody"></tbody>
+      </table>
+      <h3>Moda (Nomad Leathers — 320 eb gastos de 800 eb)</h3>
+      <p id="fashionText"></p>
+    </section>
+
+    <section id="lore" class="panel">
+      <p><span class="pill">Cyberware</span> Nenhum (corpo natural · Humanidade 70/70)</p>
+      <label>Notas / Lifepath</label>
+      <textarea id="notesBox" rows="12"></textarea>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULT_SHEET = {
+      stats: { INT: 8, REF: 6, DEX: 6, TECH: 8, COOL: 5, WILL: 6, LUCK: 5, MOVE: 5, BODY: 6, EMP: 7 },
+      hpCurrent: 40,
+      humanityCurrent: 70,
+      skills: [
+        ["Athletics", "DEX", 2], ["Brawling", "DEX", 2], ["Concentration", "WILL", 2],
+        ["Conversation", "EMP", 2], ["Education", "INT", 2], ["Evasion", "DEX", 2],
+        ["First Aid", "TECH", 2], ["Human Perception", "EMP", 2], ["Language (Streetslang)", "INT", 2],
+        ["Language (Japanese - gratuito)", "INT", 4], ["Local Expert (Your Home)", "INT", 2],
+        ["Perception", "INT", 2], ["Persuasion", "COOL", 2], ["Stealth", "DEX", 2],
+        ["Basic Tech", "TECH", 4], ["Cybertech", "TECH", 4], ["Electronics/Security Tech (x2)", "TECH", 4],
+        ["Land Vehicle Tech", "TECH", 5], ["Drive Land Vehicle", "REF", 5], ["Weaponstech", "TECH", 3],
+        ["Wilderness Survival", "INT", 4], ["Resist Torture/Drugs", "WILL", 3], ["Handgun", "REF", 3],
+        ["Tactics", "INT", 5], ["Animal Handling", "INT", 3], ["Business", "INT", 3],
+        ["Accounting", "INT", 2], ["Streetwise", "COOL", 4], ["Deduction", "INT", 2],
+        ["Library Search", "INT", 2]
+      ],
+      gear: [
+        ["Heavy Pistol", "100 eb", "Visual: revólver pesado"],
+        ["Munição Heavy Pistol x100", "100 eb", "Básica inicial"],
+        ["Light Armorjack (corpo)", "100 eb", "SP 11; sem penalidade"],
+        ["Techtool", "100 eb", "Multiferramenta técnica compacta"],
+        ["Chave de roda", "0 eb", "Lembrança sentimental do clã"],
+        ["Latão", "Narrativo", "Cão robótico com corpo de latão e cérebro canino"]
+      ],
+      fashion: "Nomad Leathers Bottom (100 eb), Top (20 eb), Jacket (100 eb), Footwear (100 eb).",
+      notes:
+        "Família: Grupo Nômade Subaru (ruína após traição; traidor é o inimigo central).\n" +
+        "Valor principal: Dinheiro e independência.\n" +
+        "Pessoa mais valorizada: Latão.\n" +
+        "Amigo/contato: Piloto aposentado.\n" +
+        "Oficina: 'Só você entende seu sistema de organização'.\n" +
+        "Iniciativa: REF + 1d10."
+    };
+
+    const STORAGE_KEY = "cpr_kun_subaru_v1";
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : structuredClone(DEFAULT_SHEET);
+      } catch {
+        return structuredClone(DEFAULT_SHEET);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function openTab(id, btn) {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    function render() {
+      const s = state.stats;
+      const maxHp = 10 + 5 * Math.ceil((s.BODY + s.WILL) / 2);
+      const sw = Math.ceil(maxHp / 2);
+      const maxHum = s.EMP * 10;
+
+      const statsGrid = document.getElementById("statsGrid");
+      statsGrid.innerHTML = "";
+      Object.entries(s).forEach(([k, v]) => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `<label>${k}</label><input type="number" value="${v}" min="0" max="15" />`;
+        div.querySelector("input").addEventListener("change", e => {
+          state.stats[k] = Number(e.target.value) || 0;
+          saveState();
+          render();
+        });
+        statsGrid.appendChild(div);
+      });
+
+      document.getElementById("derivedBox").innerHTML = `
+        <div class="card"><label>HP (Base ref. 40)</label><strong>${state.hpCurrent} / ${maxHp}</strong></div>
+        <div class="card"><label>Seriously Wounded</label><strong>${sw} (-2 ações)</strong></div>
+        <div class="card"><label>Death Save</label><strong>${s.BODY}</strong></div>
+        <div class="card"><label>Humanidade</label><strong>${state.humanityCurrent} / ${maxHum}</strong></div>
+        <div class="card"><label>Iniciativa</label><strong>REF ${s.REF} + 1d10</strong></div>
+      `;
+
+      const skillsBody = document.getElementById("skillsBody");
+      skillsBody.innerHTML = "";
+      state.skills.forEach(([name, statKey, lvl], idx) => {
+        const statVal = s[statKey] ?? 0;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${name}</td>
+          <td>${statKey} (${statVal})</td>
+          <td><input type="number" min="0" max="10" value="${lvl}" /></td>
+          <td><strong>${statVal + lvl}</strong></td>
+        `;
+        tr.querySelector("input").addEventListener("change", e => {
+          state.skills[idx][2] = Number(e.target.value) || 0;
+          saveState();
+          render();
+        });
+        skillsBody.appendChild(tr);
+      });
+
+      document.getElementById("gearBody").innerHTML = state.gear
+        .map(([n, c, o]) => `<tr><td>${n}</td><td>${c}</td><td>${o}</td></tr>`)
+        .join("");
+      document.getElementById("fashionText").textContent = state.fashion;
+
+      const notesBox = document.getElementById("notesBox");
+      notesBox.value = state.notes;
+      notesBox.oninput = () => { state.notes = notesBox.value; saveState(); };
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "kun-subaru-cpr.json";
+      a.click();
+    }
+
+    function importJSON(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state = JSON.parse(reader.result);
+        saveState();
+        render();
+      };
+      reader.readAsText(file);
+    }
+
+    function resetDefault() {
+      state = structuredClone(DEFAULT_SHEET);
+      saveState();
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>

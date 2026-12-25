@@ -1,90 +1,383 @@
-name: Gerar APK
-on:
-  workflow_dispatch:
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#d91c24" />
+  <title>Cyberpunk RED — Salas LAN</title>
+  <style>
+    :root {
+      --bg: #0c0d10; --panel: #16181f; --card: #101218;
+      --red: #d91c24; --red-dark: #8e1116; --yellow: #f5d000;
+      --ok: #22c55e; --text: #f3f4f6; --muted: #9ca3af; --border: #2c303d;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding-bottom: 72px; }
+    header { background: linear-gradient(90deg, var(--red-dark), var(--red)); padding: 12px 14px; border-bottom: 3px solid var(--yellow); position: sticky; top: 0; z-index: 20; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.04em; }
+    .badge { font-size: 0.74rem; background: rgba(0,0,0,0.4); color: var(--yellow); padding: 3px 8px; border-radius: 999px; }
+    .bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    button { background: var(--panel); color: var(--text); border: 1px solid var(--yellow); padding: 7px 10px; border-radius: 6px; font-weight: 600; font-size: 0.8rem; cursor: pointer; }
+    button.active { background: var(--red); }
+    button.danger { border-color: #ef4444; color: #fca5a5; }
+    main { max-width: 1020px; margin: 12px auto; padding: 0 12px; display: grid; gap: 12px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: none; }
+    .panel.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; }
+    .grid-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--red); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+    label { display: block; font-size: 0.7rem; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
+    input, select, textarea { width: 100%; background: #0c0d10; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px; font-size: 0.9rem; }
+    .card input[type="number"] { background: transparent; border: none; color: var(--yellow); font-size: 1.2rem; font-weight: 700; padding: 0; }
+    .row-flex { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; color: var(--muted); }
+    h3 { margin: 12px 0 6px; color: var(--yellow); font-size: 0.9rem; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top">
+      <h1>CYBERPUNK RED — SALAS LAN</h1>
+      <span id="statusBadge" class="badge">Sem sala ativa</span>
+    </div>
+    <div class="bar">
+      <button id="tabRooms" class="active" onclick="switchTab('rooms')">Salas</button>
+      <button id="tabSheets" onclick="switchTab('sheets')">Fichas</button>
+      <button id="tabEditor" onclick="switchTab('editor')">Editar Ficha</button>
+      <button onclick="saveRoomState(true)">Salvar</button>
+    </div>
+  </header>
 
-jobs:
-  apk:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+  <main>
+    <!-- SALAS -->
+    <section id="view-rooms" class="panel active">
+      <h3>Criar Nova Sala (Wi-Fi Local)</h3>
+      <div class="grid-2">
+        <div><label>Nome / Código da Sala</label><input id="newRoomName" placeholder="Ex.: NOITE-CITY-01" /></div>
+        <div><label>IP WebSocket da Mesa</label><input id="newRoomWs" placeholder="ws://192.168.1.50:8787" /></div>
+        <div>
+          <label>Seu Perfil na Sala</label>
+          <select id="newRoomRole" onchange="toggleGmPinField('new')">
+            <option value="player">Jogador (só suas fichas)</option>
+            <option value="gm">Mestre (todas as fichas + criar)</option>
+          </select>
+        </div>
+        <div id="newGmPinWrap" style="display:none"><label>PIN / Token do Mestre</label><input id="newRoomPin" type="password" placeholder="Defina o PIN" /></div>
+      </div>
+      <div class="bar"><button onclick="createRoom()">Criar e Entrar na Sala</button></div>
 
-      - name: Criar projeto Android
-        run: |
-          mkdir -p build-apk/app/src/main/assets build-apk/app/src/main/java/com/paulohx/cpred
-          cp cpred.html build-apk/app/src/main/assets/
-          cd build-apk
+      <h3>Salas Salvas Neste Telefone</h3>
+      <div id="savedRoomsList"></div>
+    </section>
 
-          cat > settings.gradle << 'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          include ':app'
-          EOF
+    <!-- LISTA DE FICHAS -->
+    <section id="view-sheets" class="panel">
+      <div class="row-flex">
+        <div>
+          <strong id="activeRoomTitle">Nenhuma sala</strong>
+          <div id="activeRoomMeta" class="mono"></div>
+        </div>
+        <div class="bar" style="margin:0">
+          <button onclick="createNewSheet()">+ Nova Ficha</button>
+          <button onclick="connectActiveRoom()">Conectar Wi-Fi</button>
+          <button onclick="requestSync()">Sincronizar</button>
+        </div>
+      </div>
+      <div id="sheetsList" style="margin-top:12px"></div>
+    </section>
 
-          cat > app/build.gradle << 'EOF'
-          plugins { id 'com.android.application' version '8.5.2' }
-          android {
-              namespace 'com.paulohx.cpred'
-              compileSdk 34
-              defaultConfig {
-                  applicationId 'com.paulohx.cpred'
-                  minSdk 24
-                  targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
-              }
-          }
-          EOF
+    <!-- EDITOR -->
+    <section id="view-editor" class="panel">
+      <div class="grid-2">
+        <div><label>Handle / Nome</label><input id="ed_handle" /></div>
+        <div><label>Papel (Role)</label><input id="ed_role" /></div>
+        <div><label>Habilidade / Rank</label><input id="ed_ability" /></div>
+        <div><label>Eurobucks (eb)</label><input id="ed_cash" /></div>
+      </div>
+      <h3>Atributos</h3>
+      <div id="ed_stats" class="grid-stats"></div>
+      <div class="grid-2" style="margin-top:10px">
+        <div class="card"><label>HP Atual / Máx</label><div style="display:flex;gap:6px"><input id="ed_hpCur" type="number" /><input id="ed_hpMax" type="number" /></div></div>
+        <div class="card"><label>Humanidade Atual / Máx</label><div style="display:flex;gap:6px"><input id="ed_humCur" type="number" /><input id="ed_humMax" type="number" /></div></div>
+      </div>
+      <h3>Notas, Equipamento & Cyberware</h3>
+      <textarea id="ed_notes" rows="8"></textarea>
+    </section>
+  </main>
 
-          cat > app/src/main/AndroidManifest.xml << 'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET"/>
-              <application android:label="Ficha Cyberpunk RED">
-                  <activity android:name=".MainActivity" android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+  <script>
+    const STATS = ["INT","REF","DEX","TECH","COOL","WILL","LUCK","MOVE","BODY","EMP"];
+    const ROOMS_KEY = "cpr_rooms_v2";
+    const IDB_NAME = "CPR_ROOMS_DB";
+    const IDB_STORE = "rooms";
 
-          cat > app/src/main/java/com/paulohx/cpred/MainActivity.java << 'EOF'
-          package com.paulohx.cpred;
+    let deviceId = localStorage.getItem("cpr_dev_id");
+    if (!deviceId) { deviceId = "dev-" + Math.random().toString(36).slice(2, 10); localStorage.setItem("cpr_dev_id", deviceId); }
 
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
+    let rooms = {};
+    let activeRoomId = null;
+    let activeSheetId = null;
+    let ws = null;
 
-          public class MainActivity extends Activity {
-              @Override
-              protected void onCreate(Bundle state) {
-                  super.onCreate(state);
-                  WebView web = new WebView(this);
-                  web.getSettings().setJavaScriptEnabled(true);
-                  web.getSettings().setDomStorageEnabled(true);
-                  web.setWebViewClient(new WebViewClient());
-                  web.setWebChromeClient(new WebChromeClient());
-                  web.loadUrl("file:///android_asset/cpred.html");
-                  setContentView(web);
-              }
-          }
-          EOF
+    function hashPin(p) {
+      let h = 2166136261;
+      for (let i = 0; i < p.length; i++) { h ^= p.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return String(h >>> 0);
+    }
 
-      - name: Compilar
-        run: cd build-apk && gradle assembleDebug
+    function toggleGmPinField(prefix) {
+      const role = document.getElementById(prefix + "RoomRole").value;
+      document.getElementById(prefix + "GmPinWrap").style.display = role === "gm" ? "block" : "none";
+    }
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Ficha-CyberPunk-Red-APK
-          path: build-apk/app/build/outputs/apk/debug/app-debug.apk
+    function openIDB() {
+      return new Promise(res => {
+        if (!window.indexedDB) return res(null);
+        const r = indexedDB.open(IDB_NAME, 1);
+        r.onupgradeneeded = () => r.result.createObjectStore(IDB_STORE);
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => res(null);
+      });
+    }
+
+    async function persistRooms() {
+      const raw = JSON.stringify(rooms);
+      try { localStorage.setItem(ROOMS_KEY, raw); } catch {}
+      const db = await openIDB();
+      if (db) {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(rooms, "all");
+      }
+    }
+
+    async function loadRooms() {
+      try { rooms = JSON.parse(localStorage.getItem(ROOMS_KEY) || "{}"); } catch { rooms = {}; }
+      const db = await openIDB();
+      if (db && Object.keys(rooms).length === 0) {
+        const idbData = await new Promise(res => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).get("all");
+          req.onsuccess = () => res(req.result || {});
+          req.onerror = () => res({});
+        });
+        rooms = idbData;
+      }
+      renderRoomsList();
+    }
+
+    function createRoom() {
+      const name = (document.getElementById("newRoomName").value || "").trim() || ("SALA-" + Date.now().toString().slice(-4));
+      const wsUrl = (document.getElementById("newRoomWs").value || "").trim();
+      const role = document.getElementById("newRoomRole").value;
+      const pin = document.getElementById("newRoomPin").value || "";
+      const id = name.toUpperCase().replace(/[^A-Z0-9_-]+/g, "-") + "-" + deviceId.slice(-4);
+
+      rooms[id] = {
+        id, name, wsUrl, role,
+        gmPinHash: role === "gm" ? hashPin(pin || "mestre") : "",
+        gmToken: role === "gm" ? (pin || "mestre") : "",
+        sheets: [],
+        updatedAt: Date.now()
+      };
+      activeRoomId = id;
+      persistRooms();
+      renderRoomsList();
+      openRoom(id);
+    }
+
+    function openRoom(id) {
+      const r = rooms[id];
+      if (!r) return;
+      if (r.role === "gm") {
+        const pin = prompt("Digite o PIN do Mestre para abrir esta sala:");
+        if (!pin || hashPin(pin) !== r.gmPinHash) return alert("PIN do Mestre inválido.");
+        r.gmToken = pin;
+      }
+      activeRoomId = id;
+      activeSheetId = null;
+      document.getElementById("statusBadge").textContent = `${r.name} · ${r.role === "gm" ? "MESTRE" : "JOGADOR"}`;
+      switchTab("sheets");
+      renderSheetsList();
+    }
+
+    function deleteRoom(id) {
+      if (!confirm("Remover esta sala salva deste telefone?")) return;
+      delete rooms[id];
+      if (activeRoomId === id) activeRoomId = null;
+      persistRooms();
+      renderRoomsList();
+    }
+
+    function renderRoomsList() {
+      const box = document.getElementById("savedRoomsList");
+      const list = Object.values(rooms);
+      if (!list.length) { box.innerHTML = `<p class="mono">Nenhuma sala salva ainda.</p>`; return; }
+      box.innerHTML = list.map(r => `
+        <div class="card row-flex">
+          <div>
+            <strong>${r.name}</strong> <span class="badge">${r.role === "gm" ? "Mestre" : "Jogador"}</span>
+            <div class="mono">${r.wsUrl || "Sem IP Wi-Fi"} · ${r.sheets.length} ficha(s) local(is)</div>
+          </div>
+          <div class="bar" style="margin:0">
+            <button onclick="openRoom('${r.id}')">Acessar</button>
+            <button class="danger" onclick="deleteRoom('${r.id}')">Excluir</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function canSeeSheet(room, sheet) {
+      if (room.role === "gm") return true;
+      return sheet.ownerDeviceId === deviceId;
+    }
+
+    function createNewSheet() {
+      const r = rooms[activeRoomId];
+      if (!r) return;
+      const visibleCount = r.sheets.filter(s => canSeeSheet(r, s)).length;
+      if (r.role !== "gm" && visibleCount >= 8) return alert("Limite de 8 fichas atingido.");
+      const sheet = {
+        id: "sh-" + Math.random().toString(36).slice(2, 9),
+        ownerDeviceId: deviceId,
+        handle: "", role: "", ability: "", cash: "",
+        stats: Object.fromEntries(STATS.map(k => [k, 0])),
+        hpCur: "", hpMax: "", humCur: "", humMax: "", notes: "",
+        updatedAt: Date.now()
+      };
+      r.sheets.push(sheet);
+      activeSheetId = sheet.id;
+      saveRoomState(true, sheet);
+      renderSheetsList();
+      loadEditor(sheet.id);
+      switchTab("editor");
+    }
+
+    function renderSheetsList() {
+      const r = rooms[activeRoomId];
+      if (!r) return;
+      document.getElementById("activeRoomTitle").textContent = `${r.name} (${r.role === "gm" ? "Perfil Mestre" : "Perfil Jogador"})`;
+      document.getElementById("activeRoomMeta").textContent = `Wi-Fi: ${r.wsUrl || "não configurado"} · Dispositivo: ${deviceId}`;
+
+      const visible = r.sheets.filter(s => canSeeSheet(r, s));
+      const box = document.getElementById("sheetsList");
+      if (!visible.length) {
+        box.innerHTML = `<p class="mono">Nenhuma ficha visível para o seu perfil nesta sala. Toque em "+ Nova Ficha".</p>`;
+        return;
+      }
+      box.innerHTML = visible.map(s => `
+        <div class="card row-flex">
+          <div>
+            <strong>${s.handle || "Ficha sem nome"}</strong>
+            <div class="mono">${s.role || "Sem papel"} · HP ${s.hpCur || 0}/${s.hpMax || 0} · Dono: ${s.ownerDeviceId === deviceId ? "Este aparelho" : s.ownerDeviceId}</div>
+          </div>
+          <button onclick="openSheetEditor('${s.id}')">Abrir</button>
+        </div>
+      `).join("");
+    }
+
+    function openSheetEditor(sheetId) {
+      activeSheetId = sheetId;
+      loadEditor(sheetId);
+      switchTab("editor");
+    }
+
+    function loadEditor(sheetId) {
+      const r = rooms[activeRoomId];
+      const s = r && r.sheets.find(x => x.id === sheetId);
+      if (!s || !canSeeSheet(r, s)) return;
+
+      ["handle","role","ability","cash","hpCur","hpMax","humCur","humMax","notes"].forEach(k => {
+        const el = document.getElementById("ed_" + k);
+        el.value = s[k] ?? "";
+        el.oninput = () => { s[k] = el.value; saveRoomState(true, s); };
+      });
+
+      const sg = document.getElementById("ed_stats");
+      sg.innerHTML = "";
+      STATS.forEach(k => {
+        const d = document.createElement("div");
+        d.className = "card";
+        d.innerHTML = `<label>${k}</label><input type="number" min="0" max="15" value="${s.stats[k] ?? 0}" />`;
+        d.querySelector("input").oninput = e => {
+          s.stats[k] = Number(e.target.value) || 0;
+          saveRoomState(true, s);
+        };
+        sg.appendChild(d);
+      });
+    }
+
+    function saveRoomState(pushNet = false, singleSheet = null) {
+      const r = rooms[activeRoomId];
+      if (!r) return;
+      r.updatedAt = Date.now();
+      persistRooms();
+      if (pushNet && ws && ws.readyState === WebSocket.OPEN) {
+        if (r.role === "player" && singleSheet) {
+          ws.send(JSON.stringify({ type: "sheet_update", room: r.id, sheet: singleSheet }));
+        } else if (r.role === "gm" && singleSheet) {
+          ws.send(JSON.stringify({ type: "gm_patch", room: r.id, token: r.gmToken, sheet: singleSheet }));
+        }
+      }
+    }
+
+    function connectActiveRoom() {
+      const r = rooms[activeRoomId];
+      if (!r || !r.wsUrl) return alert("Informe o IP WebSocket (ws://IP:8787) da sala.");
+      if (ws) ws.close();
+      ws = new WebSocket(r.wsUrl);
+      ws.onopen = () => {
+        document.getElementById("statusBadge").textContent = `${r.name} · LAN OK`;
+        ws.send(JSON.stringify({ type: "join", room: r.id, role: r.role, token: r.gmToken || "" }));
+        if (r.role === "player") {
+          r.sheets.filter(s => s.ownerDeviceId === deviceId).forEach(s => {
+            ws.send(JSON.stringify({ type: "sheet_update", room: r.id, sheet: s }));
+          });
+        }
+      };
+      ws.onmessage = ev => {
+        const msg = JSON.parse(ev.data || "{}");
+        if (msg.type === "sheet_update" && r.role === "gm" && msg.sheet) {
+          const idx = r.sheets.findIndex(x => x.id === msg.sheet.id);
+          if (idx >= 0) r.sheets[idx] = msg.sheet; else r.sheets.push(msg.sheet);
+          persistRooms();
+          renderSheetsList();
+        }
+        if (msg.type === "gm_patch" && r.role === "player" && msg.sheet && msg.sheet.ownerDeviceId === deviceId) {
+          const idx = r.sheets.findIndex(x => x.id === msg.sheet.id);
+          if (idx >= 0) r.sheets[idx] = msg.sheet;
+          persistRooms();
+          if (activeSheetId === msg.sheet.id) loadEditor(msg.sheet.id);
+          renderSheetsList();
+        }
+        if (msg.type === "request_sync" && r.role === "player") {
+          r.sheets.filter(s => s.ownerDeviceId === deviceId).forEach(s => {
+            ws.send(JSON.stringify({ type: "sheet_update", room: r.id, sheet: s }));
+          });
+        }
+      };
+      ws.onclose = () => {
+        if (rooms[activeRoomId]) document.getElementById("statusBadge").textContent = `${r.name} · Offline`;
+      };
+    }
+
+    function requestSync() {
+      const r = rooms[activeRoomId];
+      if (r && r.role === "gm" && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "request_sync", room: r.id, token: r.gmToken }));
+      }
+    }
+
+    function switchTab(name) {
+      ["rooms","sheets","editor"].forEach(t => {
+        document.getElementById("view-" + t).classList.toggle("active", t === name);
+        document.getElementById("tab" + t[0].toUpperCase() + t.slice(1)).classList.toggle("active", t === name);
+      });
+    }
+
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveRoomState(false); });
+    window.addEventListener("pagehide", () => saveRoomState(false));
+    loadRooms();
+  </script>
+</body>
+</html>
